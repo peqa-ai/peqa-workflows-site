@@ -403,3 +403,13 @@ describe('buildSite', () => {
 		assert.equal(data.docs[1].url, '/docs/como-se-reparte-el-trabajo/');
 	});
 });
+
+test('only the published 0.33.0 audit diagram receives missing accessible labels', () => {
+	const readme = README + '\n## Auditoría\n\n```mermaid\nflowchart LR\n  A[Alcance autorizado] --> B[Inventario local]\n```\n';
+	for (const [tag, candidate, expected] of [['v0.33.0', false, true], ['v0.33.0', true, false], ['v0.34.0', false, false]]) {
+		const site = buildSite({ readme, release: { ...RELEASE, tag, candidate }, repo: REPO, paths: PATHS, editUrl: 'https://example.org/', introLabel: 'Intro' });
+		const diagram = site.pages.at(-1).content;
+		assert.equal(diagram.includes('accTitle: Auditoría del entorno de agentes'), expected);
+		assert.equal(diagram.includes('accDescr: El inventario local'), expected);
+	}
+});

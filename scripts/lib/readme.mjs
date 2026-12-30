@@ -484,6 +484,11 @@ export function assertSafeMarkdown(markdown) {
 
 export function buildSite({ readme, release, repo, paths, editUrl, introLabel }) {
 	const tag = release.tag;
+	// The immutable 0.33.0 release lacks accessible text on this one diagram.
+	// Never patch a candidate or relax the renderer's checks for future releases.
+	if (tag === 'v0.33.0' && !release.candidate) {
+		readme = readme.replace('flowchart LR\n  A[Alcance autorizado]', 'flowchart LR\n  accTitle: Auditoría del entorno de agentes\n  accDescr: El inventario local permite comparar uso y calidad o señalar las mediciones pendientes. Se priorizan cambios reversibles. Solo se aplican y verifican con autorización.\n  A[Alcance autorizado]');
+	}
 	assertSafeMarkdown(readme);
 	const original = splitReadme(readme);
 	const anchors = buildAnchorMap(readme, original.sections);

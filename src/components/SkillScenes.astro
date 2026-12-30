@@ -2,8 +2,7 @@
 // The skills of the README table «Qué le puedes pedir», in its order: for each, its name, one
 // sentence (src/data/skills.ts), the example request of the README and its scene
 // (src/data/skill-figures.mjs). A wide list puts each scene beside its text, against the
-// content's right edge; a narrow one puts it under the text. A skill without its sentence or
-// its scene fails the build.
+// content's right edge; a narrow one puts it under the text. New skills can ship before their custom copy or scene.
 //
 // Each row is a reveal scope (src/styles/reveal.css): its rule is drawn, its name rises from
 // under its line, its sentence takes opacity, its request's block too and its words are typed
@@ -13,22 +12,17 @@
 import { skillFigures } from '../data/skill-figures.mjs';
 import { skillCopy } from '../data/skills';
 import { release } from '../lib/release';
-import { assertSkillCoverage } from '../lib/skill-coverage.mjs';
+import { presentSkill } from '../lib/skill-coverage.mjs';
 import { words } from '../lib/words.mjs';
 import SkillFigure from './SkillFigure.astro';
 import '../styles/reveal.css';
 
 const lang = Astro.locals.starlightRoute.lang === 'en' ? 'en' : 'es';
 const copy = skillCopy[lang];
-const names = release.skills.map((skill) => skill.name);
-const tag = release.release.tag;
-assertSkillCoverage({ skills: names, entries: copy, file: `src/data/skills.ts (${lang})`, tag });
-assertSkillCoverage({ skills: names, entries: skillFigures, file: 'src/data/skill-figures.mjs', tag, item: 'escenas para ' });
-const rows = release.skills.map((skill) => ({
-	name: skill.name,
-	summary: copy[skill.name].summary,
-	example: words((lang === 'es' ? skill.example : copy[skill.name].example) ?? ''),
-}));
+const rows = release.skills.map((skill) => {
+	const row = presentSkill(skill, lang, copy, skillFigures);
+	return { ...row, example: words(row.example) };
+});
 ---
 
 <ul class="skills" role="list">

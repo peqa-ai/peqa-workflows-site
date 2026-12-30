@@ -1,6 +1,6 @@
 // The scene of each skill in «Qué le puedes pedir» (SkillFigure.astro): a story without text,
 // drawn from the theme's commit graph (lines that branch and merge, square nodes). The README
-// table decides which skills appear; a skill without a scene here fails the build.
+// table decides which skills appear; a new skill starts with defaultFigure.
 //
 // Every scene is a drawing of FIGURE_WIDTH × FIGURE_HEIGHT units and a list of SVG parts:
 // [tag, classes, attributes] or, for a group, [tag, classes, attributes, parts]. Roles and
@@ -50,8 +50,68 @@ const tag = (x, y, step) => [
 
 const NOTE_LINES = [26, 20, 14];
 
+// Generic request and response for new skills without custom artwork.
+export const defaultFigure = {
+	parts: [
+		...note(12, 76, 116, 68, [[74, 'line inked draw s2'], [88, 'line draw s3'], [48, 'line draw s4']], 'frame enter s1'),
+		['path', 'flow draw s5', { d: 'M128 110H272' }],
+		pulse('M128 110H272', 's6'),
+		...note(272, 64, 116, 92, [[84, 'line inked draw s8'], [68, 'line draw s9']], 'frame enter s7'),
+		...tag(280, 124, 's10'),
+	],
+};
+
 /** @type {Record<string, Figure>} */
 export const skillFigures = {
+	// From a tool inventory to measured usage. The longest bar is the first item to investigate.
+	'audita-entorno': {
+		parts: [
+			...([36, 94, 152].flatMap((y, i) =>
+				note(12, y, 88, 32, [[64 - i * 12, 'line draw s2 lag' + i]], 'frame enter s1 lag' + i))),
+			['path', 'flow draw s3', { d: 'M100 52H144V168H100M100 110H210' }],
+			pulse('M100 52H144V110H210', 's4'),
+			pulse('M100 168H144V110H210', 's4'),
+			['rect', 'node pop s5', { x: 139, y: 105, width: 10, height: 10 }],
+			['rect', 'frame enter s5', { x: 210, y: 32, width: 178, height: 156 }],
+			['path', 'flow draw s6', { d: 'M232 52V168H370' }],
+			...([54, 116, 32].map((width, i) =>
+				['rect', 'node pop s' + (i + 7), { x: 233, y: 64 + 36 * i, width, height: 12 }])),
+			['rect', 'accent-line result outline s10', { x: 226, y: 94, width: 136, height: 24 }],
+		],
+	},
+	// A dense draft becomes two short paragraphs. The signature and amount stay together.
+	'lenguaje-claro-formal-es': {
+		parts: [
+			...note(12, 24, 132, 172, [94, 114, 103, 92, 112, 79, 115, 114, 83].map((w, i) =>
+				[w, 'line draw s' + (2 + Math.floor(i / 3)) + ' lag' + i % 3]), 'frame enter s1'),
+			['path', 'ink-line draw s4', { d: 'M22 170h36M95 170h39' }],
+			['path', 'flow draw s5', { d: 'M144 110H256M244 98l12 12-12 12' }],
+			pulse('M144 110H256', 's6'),
+			...note(256, 24, 132, 172, [[72, 'line inked draw s8'], [104, 'line draw s8 lag1'], [68, 'line draw s8 lag2']], 'frame enter s7'),
+			['path', 'line draw s9', { d: 'M264 94h90M264 106h108M264 118h56' }],
+			['path', 'ink-line draw s9 lag2', { d: 'M266 170h36M339 170h39' }],
+			['rect', 'accent-line result outline s10', { x: 261, y: 156, width: 122, height: 26 }],
+		],
+	},
+	// Three review comments converge on a single checklist.
+	estandares: {
+		parts: [
+			...([24, 88, 152].flatMap((y, i) => [
+				...note(12, y, 108, 38, [[84, 'line inked draw s2 lag' + i], [64 - i * 8, 'line draw s3 lag' + i]], 'frame enter s1 lag' + i),
+				['path', 'flow draw s3', { d: 'M120 ' + (y + 19) + 'H180V107H240' }],
+				pulse('M120 ' + (y + 19) + 'H180V107H240', 's4 lag' + i),
+			])),
+			['rect', 'node pop s5', { x: 175, y: 102, width: 10, height: 10 }],
+			['rect', 'frame enter s6', { x: 240, y: 28, width: 148, height: 158 }],
+			['path', 'ink-line draw s7', { d: 'M254 46h66' }],
+			...([70, 106, 142].flatMap((y, i) => [
+				['rect', 'slot enter s7 lag' + i, { x: 254, y, width: 18, height: 18 }],
+				['path', 'line draw s8 lag' + i, { d: 'M282 ' + (y + 9) + 'h' + (88 - i * 12) }],
+				['path', 'check draw s9 lag' + i, { d: 'M257 ' + (y + 9) + 'l4 4 8-9' }],
+			])),
+			['rect', 'accent-line result outline s10', { x: 240, y: 28, width: 148, height: 158 }],
+		],
+	},
 	// The request writes itself; a pulse leaves by the trunk, three lanes open and a pulse runs
 	// each; a subagent opens its block in each lane, writes its lines and gets its check; the
 	// lanes come back, their pulses meet in the parent's node, and one more reaches the pull

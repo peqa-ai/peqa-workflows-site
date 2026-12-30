@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { extractSkills } from '../scripts/lib/readme.mjs';
-import { FIGURE_HEIGHT, FIGURE_MARGIN, FIGURE_WIDTH, skillFigures } from '../src/data/skill-figures.mjs';
-import { assertSkillCoverage } from '../src/lib/skill-coverage.mjs';
+import { FIGURE_HEIGHT, FIGURE_MARGIN, FIGURE_WIDTH, defaultFigure, skillFigures } from '../src/data/skill-figures.mjs';
+import { skillCopy } from '../src/data/skills.ts';
+import { catalog, presentSkill } from '../src/lib/skill-coverage.mjs';
 
 const README = readFileSync(new URL('./fixtures/README-v0.17.0.md', import.meta.url), 'utf8');
 const CONTEXT = { repo: 'peqa-ai/peqa-workflows', tag: 'v0.17.0', anchors: new Map(), paths: new Map() };
 const SKILLS = extractSkills(README, CONTEXT).map((skill) => skill.name);
 const SKILLS_EXAMPLES = extractSkills(README, CONTEXT).map((skill) => skill.example);
-const FIGURES = { file: 'src/data/skill-figures.mjs', tag: 'v0.17.0', item: 'escenas para ' };
+const CURRENT = ['audita-entorno', ...SKILLS, 'lenguaje-claro-formal-es', 'estandares'];
 
 /** Every part of a figure, groups and their children alike. */
 const partsOf = (parts) => parts.flatMap((part) => [part, ...partsOf(part[3] ?? [])]);
@@ -18,35 +19,35 @@ const STEPS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10'];
 // Seen only while a story plays: they are not part of the final frame.
 const TRANSIENT = ['scan', 'pulse', 'seek'];
 
-describe('assertSkillCoverage', () => {
-	test('every skill of the v0.17.0 README table has a figure', () => {
-		assert.doesNotThrow(() => assertSkillCoverage({ skills: SKILLS, entries: skillFigures, ...FIGURES }));
+describe('release catalog', () => {
+	const release = { tag: 'v0.33.0' };
+	const skills = CURRENT.map((name) => ({ name, example: 'Ejemplo', url: 'private' }));
+	test('only exports the tag and ordered names for peqa.ai', () => {
+		assert.deepEqual(catalog({ release, skills }), { schema: 1, tag: release.tag, skills: CURRENT });
+		assert.deepEqual(catalog({ release, skills: [{ name: 'nuevo' }] }).skills, ['nuevo']);
 	});
-
-	test('a skill without a figure fails the build, naming the file, the release and the skill', () => {
-		assert.throws(
-			() => assertSkillCoverage({ skills: [...SKILLS, 'nuevo'], entries: skillFigures, ...FIGURES }),
-			{
-				message:
-					'src/data/skill-figures.mjs no coincide con la tabla «Qué le puedes pedir» de v0.17.0: faltan escenas para nuevo.',
-			},
-		);
+	test('rejects bad versions, empty, duplicate or malformed lists', () => {
+		for (const bad of [[], [...skills, skills[0]], [{ name: '../x' }], [{ name: 'a'.repeat(81) }]]) {
+			assert.throws(() => catalog({ release, skills: bad }));
+		}
+		assert.throws(() => catalog({ release: { tag: 'v0.34.0-beta' }, skills }));
 	});
-
-	test('a figure for a skill the table no longer lists fails too', () => {
-		const skills = SKILLS.filter((name) => name !== 'idea');
-		assert.throws(() => assertSkillCoverage({ skills, entries: skillFigures, ...FIGURES }), /sobran escenas para idea\.$/);
+	test('all current skills have both translations, short prompts and custom art', () => {
+		for (const skill of skills) {
+			assert.ok(Object.hasOwn(skillFigures, skill.name));
+			for (const lang of ['es', 'en']) {
+				const entry = skillCopy[lang][skill.name];
+				assert.ok(entry.summary && (lang === 'es' || entry.example));
+				if (entry.example) assert.ok(entry.example.split(/\s+/).length <= 11, entry.example);
+			}
+		}
 	});
-
-	test('keeps the message of the sentences in src/data/skills.ts', () => {
-		assert.throws(
-			() => assertSkillCoverage({ skills: ['dirige', 'idea'], entries: { dirige: {}, viejo: {} }, file: 'src/data/skills.ts (es)', tag: 'v0.17.0' }),
-			{ message: 'src/data/skills.ts (es) no coincide con la tabla «Qué le puedes pedir» de v0.17.0: faltan idea; sobran viejo.' },
-		);
-	});
-
-	test('an inherited property is not a figure', () => {
-		assert.throws(() => assertSkillCoverage({ skills: ['constructor'], entries: {}, ...FIGURES }), /faltan escenas para constructor/);
+	test('a future skill keeps its example and never inherits a prototype entry', (t) => {
+		const warnings = t.mock.method(console, 'warn', () => {});
+		const skill = { name: 'constructor', example: 'Prueba el cambio' };
+		assert.equal(presentSkill(skill, 'es', skillCopy.es, skillFigures).example, skill.example);
+		assert.match(presentSkill(skill, 'en', skillCopy.en, skillFigures).example, /use constructor/);
+		assert.equal(warnings.mock.callCount(), 2);
 	});
 });
 
@@ -92,13 +93,13 @@ describe('pathPoints', () => {
 
 describe('skill scenes', () => {
 	test('carry no text: the row beside them already says what the skill does', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			for (const [tag] of partsOf(parts)) assert.notEqual(tag, 'text', name);
 		}
 	});
 
 	test('every moving part names its step, and every step names a motion', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			for (const [tag, className] of partsOf(parts)) {
 				const classes = className.split(' ');
 				const motions = classes.filter((item) => MOTION.includes(item));
@@ -110,7 +111,7 @@ describe('skill scenes', () => {
 	});
 
 	test('every story runs from its first step to its tenth, with no step left empty for long', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			const used = new Set();
 			for (const [, className] of partsOf(parts)) {
 				const classes = className.split(' ');
@@ -124,14 +125,14 @@ describe('skill scenes', () => {
 	});
 
 	test('every scene shows cause and effect: a pulse, a scan, a seeking frame or a travelling object', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			const classes = partsOf(parts).flatMap(([, className]) => className.split(' '));
 			assert.ok(['pulse', 'scan', 'seek', 'arc'].some((item) => classes.includes(item)), name);
 		}
 	});
 
 	test('every final frame stays inside the margins and ends at the right one', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			const points = partsOf(parts)
 				.filter(([, className]) => !className.split(' ').some((item) => TRANSIENT.includes(item)))
 				.flatMap(pointsOf);
@@ -145,7 +146,7 @@ describe('skill scenes', () => {
 	});
 
 	test('the accent marks one result per scene: an outline, or the brand button in ui-design', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			const classes = partsOf(parts).map(([, className]) => className.split(' '));
 			const results = classes.filter((list) => list.includes('result')).length;
 			const buttons = classes.filter((list) => list.includes('accent-button')).length;
@@ -168,7 +169,7 @@ describe('skill scenes', () => {
 	});
 
 	test('a drawn stroke is a path or a line, and groups nest one level at most', () => {
-		for (const [name, { parts }] of Object.entries(skillFigures)) {
+		for (const [name, { parts }] of Object.entries({ ...skillFigures, defaultFigure })) {
 			for (const [tag, className] of partsOf(parts)) {
 				if (className.split(' ').includes('draw')) assert.ok(['path', 'line'].includes(tag), `${name}: ${tag}`);
 			}

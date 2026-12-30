@@ -6,8 +6,7 @@ on:
   push:
     branches: [master]
   schedule:
-    # Every 6 hours, off the hour.
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - id: check
+        name: Comparar la versión estable con el catálogo público
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changed=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            latest=$(gh api repos/peqa-ai/peqa-workflows/releases/latest --jq .tag_name)
+            current=$(curl -fsS --max-time 15 https://workflows.peqa.ai/catalog.json | jq -er '.tag' || true)
+            if [[ -n "$latest" && "$latest" == "$current" ]]; then changed=false; fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: release
+    if: needs.release.outputs.changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,17 +1,28 @@
-/**
- * Fails the build when `entries` (keyed by skill name) lacks a skill of the README table «Qué
- * le puedes pedir», or keeps one the table no longer lists. The error names the file to edit,
- * the release and each skill. `item` names what each entry is, for the message.
- *
- * @param {{ skills: string[], entries: Record<string, unknown>, file: string, tag: string, item?: string }} options
- */
-export function assertSkillCoverage({ skills, entries, file, tag, item = '' }) {
-	const missing = skills.filter((name) => !Object.hasOwn(entries, name));
-	const stale = Object.keys(entries).filter((name) => !skills.includes(name));
-	if (!missing.length && !stale.length) return;
-	const problems = [
-		missing.length && `faltan ${item}${missing.join(', ')}`,
-		stale.length && `sobran ${item}${stale.join(', ')}`,
-	].filter(Boolean);
-	throw new Error(`${file} no coincide con la tabla «Qué le puedes pedir» de ${tag}: ${problems.join('; ')}.`);
+// The published README owns membership and order. Only presentation can fall back.
+export function catalog({ release, skills }) {
+	const names = skills.map(({ name }) => name);
+	if (!/^v\d+\.\d+\.\d+$/.test(release.tag) || !names.length || names.length > 200 ||
+		names.some((name) => typeof name !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 80) ||
+		new Set(names).size !== names.length) {
+		throw new Error('La versión o la lista de skills del catálogo es inválida.');
+	}
+	return { schema: 1, tag: release.tag, skills: names };
+}
+
+export function presentSkill(skill, lang, copy, figures) {
+	const { name } = skill;
+	const entry = Object.hasOwn(copy, name) ? copy[name] : undefined;
+	const illustrated = Object.hasOwn(figures, name);
+	const english = lang === 'en';
+	const example = entry?.example || (!english && skill.example);
+	if (!entry?.summary || !illustrated || !example) {
+		console.warn(`Presentación predeterminada para ${name} (${lang}). Revisa skills.ts y skill-figures.mjs.`);
+	}
+	return {
+		name,
+		summary: entry?.summary || (english
+			? 'Available in this release for Codex and Claude Code.'
+			: 'Disponible en esta versión para Codex y Claude Code.'),
+		example: example || (english ? `Show me how to use ${name}` : `Muéstrame cómo usar ${name}`),
+	};
 }

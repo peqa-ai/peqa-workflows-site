@@ -26,12 +26,23 @@ Si la release no se puede leer, o el README pierde la sección `## Instalar` con
 
 ## Despliegue
 
-`.github/workflows/deploy.yml` compila y publica en GitHub Pages con cada push a `master`, cada 6 horas para recoger releases nuevas y a mano desde Actions. `ci.yml` prueba y compila cada pull request.
+`.github/workflows/deploy.yml` compila y publica en GitHub Pages con cada push a `master`, y a mano desde Actions. Cada hora compara la última versión estable del plugin con el catálogo público. Si coinciden, omite la compilación y el despliegue. Si la publicación falla, la siguiente ejecución vuelve a intentarlo. `ci.yml` prueba y compila cada pull request.
+
+La portada y [el catálogo de peqa.ai](https://workflows.peqa.ai/catalog.json) salen de la misma versión. El JSON incluye solo el esquema 1, el tag y los nombres de los skills en el orden del README. Si la tabla y los directorios del paquete difieren, la publicación se detiene.
+
+Para validar el último commit de un checkout del plugin sin desplegar, instala las dependencias indicadas arriba y ejecuta estas órdenes desde el sitio.
+
+```sh
+node scripts/sync-release.mjs --candidate ../peqa-workflows
+npm exec -- astro build
+```
+
+El comando habitual `npm run build` vuelve a descargar la versión publicada. Solo para el tag público v0.33.0, el generador aporta el texto accesible que faltaba en el diagrama de auditoría. Los candidatos siempre se validan sin esa adaptación.
 
 ## Qué se edita aquí
 
 - Las portadas: `src/content/docs/index.mdx` en español y `src/content/docs/en/index.mdx` en inglés.
-- La frase de cada skill en la portada, en `src/data/skills.ts`. Si el plugin añade o renombra un skill, el build falla hasta que tenga su frase.
+- Los textos bilingües en `src/data/skills.ts` y las ilustraciones en `src/data/skill-figures.mjs`. Un skill nuevo usa una presentación predeterminada y deja un aviso hasta que tenga los suyos. Si se retira, desaparece de la portada.
 - Los tokens de diseño, copiados de peqa.ai, en `src/styles/tokens.css`, y su aplicación a Starlight en `src/styles/theme.css`.
 - La sincronización, en `scripts/`.
 
